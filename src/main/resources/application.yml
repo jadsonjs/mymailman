@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: mymailman
+  threads:
+    virtual:
+      enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+server:
+  port: ${SERVER_PORT:8080}
+mailman:
+  queue: ${MAIL_QUEUE:mailman.outgoing}
+  api-key: ${MAIL_API_KEY:}
+  payload-encryption-key: ${MAIL_PAYLOAD_ENCRYPTION_KEY:}
+  signing-key: ${MAIL_SIGNING_KEY:}
+  send-interval: ${MAIL_SEND_INTERVAL:30s}
+  max-body-length: ${MAIL_MAX_BODY_LENGTH:50000}
+  accounts-json: ${MAIL_ACCOUNTS_JSON:[]}
+  public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost:8080}
+logging:
+  level:
+    com.mymailman: INFO
