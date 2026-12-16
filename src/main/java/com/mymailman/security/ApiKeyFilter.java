@@ -20,7 +20,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         if (p.apiKey() == null || p.apiKey().length() < 32) throw new IllegalStateException("MAIL_API_KEY must contain at least 32 characters");
         expected = p.apiKey().getBytes(StandardCharsets.UTF_8);
     }
-    @Override protected boolean shouldNotFilter(HttpServletRequest request) { return request.getRequestURI().startsWith("/api/v1/proofs/") || request.getRequestURI().equals("/actuator/health"); }
+    @Override protected boolean shouldNotFilter(HttpServletRequest request) { return request.getServletPath().startsWith("/api/v1/proofs/") || request.getServletPath().equals("/actuator/health"); }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         byte[] actual = request.getHeader("X-API-Key") == null ? new byte[0] : request.getHeader("X-API-Key").getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, actual)) { response.sendError(401, "Invalid API key"); return; }

@@ -1,6 +1,6 @@
 # Mymailman
 
-A small asynchronous email service built with Spring Boot 4 and Java 25. The REST producer encrypts each email and publishes it to one durable RabbitMQ queue. A single consumer sends one email at a time through Gmail SMTP with OAuth 2.0, waits between messages, and logs only delivery status and a message identifier.
+A small asynchronous email service built with Spring Boot 4 and Java 25. The service runs under the `/mymailman` context path. The REST producer encrypts each email and publishes it to one durable RabbitMQ queue. A single consumer sends one email at a time through Gmail SMTP with OAuth 2.0, waits between messages, and logs only delivery status and a message identifier.
 
 ## Security model
 
@@ -68,14 +68,14 @@ Or build and run a jar:
 java -jar target/mymailman-0.1.0-SNAPSHOT.jar
 ```
 
-Health check: `GET /actuator/health`.
+Health check: `GET /mymailman/actuator/health`.
 
 ## Client integration
 
 Send an authenticated request. The HTML body is rendered inside the service's single elegant email template.
 
 ```bash
-curl --fail-with-body https://mail.example.com/api/v1/emails \
+curl --fail-with-body https://mail.example.com/mymailman/api/v1/emails \
   -H 'Content-Type: application/json' \
   -H "X-API-Key: $MAIL_API_KEY" \
   -d '{
@@ -88,7 +88,32 @@ curl --fail-with-body https://mail.example.com/api/v1/emails \
 
 The service responds with HTTP `202 Accepted` and a `messageId` after placing the encrypted message on RabbitMQ. This confirms queue acceptance, not that the recipient's inbox received it. The consumer logs a success or failure using the message ID without logging the content or recipient.
 
-The email footer contains an authenticity token and verification URL, for example `GET https://mail.example.com/api/v1/proofs/{token}`. A successful result has `valid: true`.
+The email footer contains an authenticity token and verification URL, for example `GET https://mail.example.com/mymailman/api/v1/proofs/{token}`. A successful result has `valid: true`. Anyone can also open `https://mail.example.com/mymailman/validate`, enter the code and see `SUCCESS: email is valid` or `FAIL: email not valid`. Checks are limited to 20 requests per minute per client IP and 300 per minute overall, shared between the page and JSON proof API.
+
+## Docker
+
+Build the image from this directory:
+
+```bash
+docker build -t mymailman:1.0 .
+```
+
+Run it on the same Docker network as RabbitMQ and provide secrets through your deployment's secret mechanism:
+
+```bash
+docker run --rm --name mymailman -p 8080:8080 \
+  -e RABBITMQ_HOST=rabbitmq \
+  -e RABBITMQ_USERNAME=mymailman \
+  -e RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD" \
+  -e MAIL_API_KEY="$MAIL_API_KEY" \
+  -e MAIL_SIGNING_KEY="$MAIL_SIGNING_KEY" \
+  -e MAIL_PAYLOAD_ENCRYPTION_KEY="$MAIL_PAYLOAD_ENCRYPTION_KEY" \
+  -e MAIL_PUBLIC_BASE_URL=https://mail.example.com/mymailman \
+  -e MAIL_ACCOUNTS_JSON="$MAIL_ACCOUNTS_JSON" \
+  mymailman:1.0
+```
+
+The image uses a non-root runtime user. The validation page is available at `/mymailman/validate`.
 
 ## Tests
 

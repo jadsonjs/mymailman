@@ -20,6 +20,8 @@ spring:
       fail-on-unknown-properties: true
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /mymailman
 mailman:
   queue: ${MAIL_QUEUE:mailman.outgoing}
   api-key: ${MAIL_API_KEY:}
@@ -28,7 +30,7 @@ mailman:
   send-interval: ${MAIL_SEND_INTERVAL:30s}
   max-body-length: ${MAIL_MAX_BODY_LENGTH:50000}
   accounts-json: ${MAIL_ACCOUNTS_JSON:[]}
-  public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost:8080}
+  public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost:8080/mymailman}
 logging:
   level:
     com.mymailman: INFO

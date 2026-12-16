@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify an email | Mymailman</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f2f5f9;color:#203047;font:16px Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{background:#fff;width:min(100%,520px);padding:36px;border-radius:16px;box-shadow:0 12px 36px #23334a18}h1{margin:0 0 10px;color:#173b67}p{line-height:1.55;color:#58677b}
+    label{display:block;font-weight:600;margin:24px 0 8px}input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{margin-top:14px;padding:12px 20px;background:#173b67;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+    .result{padding:14px;border-radius:8px;margin-top:20px;font-weight:700}.ok{background:#e7f7ed;color:#176b38}.bad{background:#fff0ef;color:#a52b22}
+  </style>
+</head>
+<body><main>
+  <h1>Verify an email</h1><p>Enter the authenticity code shown in the email footer. We will check whether Mymailman issued and signed it.</p>
+  <form method="post" th:action="@{/validate}">
+    <label for="code">Authenticity code</label>
+    <input id="code" name="code" type="text" maxlength="160" required autocomplete="off" th:value="${code}">
+    <button type="submit">Verify email</button>
+  </form>
+  <div th:if="${result}" th:text="${result}" th:class="${valid} ? 'result ok' : 'result bad'" role="status"></div>
+</main></body></html>
