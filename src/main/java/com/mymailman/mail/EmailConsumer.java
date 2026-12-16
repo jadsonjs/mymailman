@@ -18,10 +18,16 @@ import java.util.Locale;
 
 @Component
 public class EmailConsumer {
+
     private static final Logger log = LoggerFactory.getLogger(EmailConsumer.class);
-    private final SecretCrypto crypto; private final ObjectMapper mapper; private final AccountRegistry accounts;
-    private final GmailOAuthSender sender; private final TemplateEngine templates;
-    private final DeliveryProof proofs; private final MailmanProperties properties;
+
+    private final SecretCrypto crypto;
+    private final ObjectMapper mapper;
+    private final AccountRegistry accounts;
+    private final GmailOAuthSender sender;
+    private final TemplateEngine templates;
+    private final DeliveryProof proofs;
+    private final MailmanProperties properties;
     private volatile long lastSendAt;
 
     public EmailConsumer(SecretCrypto crypto, ObjectMapper mapper, AccountRegistry accounts, GmailOAuthSender sender,

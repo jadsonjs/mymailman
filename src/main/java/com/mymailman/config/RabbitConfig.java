@@ -11,13 +11,16 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @EnableConfigurationProperties(MailmanProperties.class)
 public class RabbitConfig {
+
     @Bean
     Queue deadLetterQueue(MailmanProperties p) {
         return QueueBuilder.durable(p.queue() + ".dead").withArgument("x-queue-type", "quorum").build();
     }
 
     @Bean
-    DirectExchange deadLetterExchange(MailmanProperties p) { return new DirectExchange(p.queue() + ".dead.exchange"); }
+    DirectExchange deadLetterExchange(MailmanProperties p) {
+        return new DirectExchange(p.queue() + ".dead.exchange");
+    }
 
     @Bean
     Binding deadLetterBinding(Queue deadLetterQueue, DirectExchange deadLetterExchange, MailmanProperties p) {
@@ -35,8 +38,7 @@ public class RabbitConfig {
     JacksonJsonMessageConverter messageConverter() { return new JacksonJsonMessageConverter(); }
 
     @Bean
-    SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
-            ConnectionFactory connectionFactory, JacksonJsonMessageConverter converter) {
+    SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory connectionFactory, JacksonJsonMessageConverter converter) {
         var factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(converter);

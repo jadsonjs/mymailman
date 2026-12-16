@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.*;
 
 @Controller
 public class ValidationPageController {
+
     private final DeliveryProof proof;
     private final ProofRateLimiter rateLimiter;
+
     public ValidationPageController(DeliveryProof proof, ProofRateLimiter rateLimiter) {
         this.proof = proof; this.rateLimiter = rateLimiter;
     }
@@ -28,4 +30,5 @@ public class ValidationPageController {
         model.addAttribute("code", code);
         return "validate";
     }
+
 }

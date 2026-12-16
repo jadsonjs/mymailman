@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Small fixed-window limiter: at most 20 checks per IP and 300 checks overall per minute. */
 @Component
 public class ProofRateLimiter {
+
     private static final int PER_IP_LIMIT = 20;
     private static final int GLOBAL_LIMIT = 300;
     private static final long WINDOW_MS = 60_000;

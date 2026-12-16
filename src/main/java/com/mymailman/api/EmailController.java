@@ -16,12 +16,17 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1")
 public class EmailController {
+
     private final RabbitTemplate rabbit;
     private final SecretCrypto crypto;
     private final MailmanProperties properties;
     private final ObjectMapper mapper;
+
     public EmailController(RabbitTemplate rabbit, SecretCrypto crypto, MailmanProperties properties, ObjectMapper mapper) {
-        this.rabbit = rabbit; this.crypto = crypto; this.properties = properties; this.mapper = mapper;
+        this.rabbit = rabbit;
+        this.crypto = crypto;
+        this.properties = properties;
+        this.mapper = mapper;
     }
 
     @PostMapping("/emails")

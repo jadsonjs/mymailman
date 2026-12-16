@@ -11,6 +11,8 @@ import java.util.Properties;
 /** Uses Google's OAuth refresh token to obtain short-lived SMTP XOAUTH2 credentials. */
 @Component
 public class GmailOAuthSender {
+
+
     public void send(MailmanProperties.Account account, String recipient, String subject, String html) throws Exception {
         var credentials = UserCredentials.newBuilder().setClientId(account.clientId())
                 .setClientSecret(account.clientSecret()).setRefreshToken(account.refreshToken()).build();
