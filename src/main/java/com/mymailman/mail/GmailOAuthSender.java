@@ -12,16 +12,30 @@ import java.util.Properties;
 @Component
 public class GmailOAuthSender {
 
+    private final AccountRegistry accountRegistry;
 
-    public void send(MailmanProperties.Account account, String recipient, String subject, String html) throws Exception {
-        var credentials = UserCredentials.newBuilder().setClientId(account.clientId())
-                .setClientSecret(account.clientSecret()).setRefreshToken(account.refreshToken()).build();
+    public GmailOAuthSender(AccountRegistry accountRegistry) {
+        this.accountRegistry = accountRegistry;
+    }
+
+    public void send(String recipient, String subject, String html) throws Exception {
+        MailmanProperties.Account account = accountRegistry.getDefault();
+
+        var credentials = UserCredentials.newBuilder()
+                .setClientId(account.clientId())
+                .setClientSecret(account.clientSecret())
+                .setRefreshToken(account.refreshToken())
+                .build();
         credentials.refreshIfExpired();
         String accessToken = credentials.getAccessToken().getTokenValue();
 
         var sender = new JavaMailSenderImpl();
-        sender.setHost("smtp.gmail.com"); sender.setPort(587); sender.setProtocol("smtp");
-        sender.setUsername(account.email()); sender.setPassword(accessToken);
+        sender.setHost("smtp.gmail.com");
+        sender.setPort(587);
+        sender.setProtocol("smtp");
+        sender.setUsername(account.email());
+        sender.setPassword(accessToken);
+
         Properties smtp = sender.getJavaMailProperties();
         smtp.put("mail.smtp.auth", "true");
         smtp.put("mail.smtp.auth.mechanisms", "XOAUTH2");
@@ -35,7 +49,10 @@ public class GmailOAuthSender {
         MimeMessage message = sender.createMimeMessage();
         var helper = new org.springframework.mail.javamail.MimeMessageHelper(message, "UTF-8");
         helper.setFrom(account.email(), account.displayName() == null ? account.email() : account.displayName());
-        helper.setTo(recipient); helper.setSubject(subject); helper.setText(html, true);
+        helper.setTo(recipient);
+        helper.setSubject(subject);
+        helper.setText(html, true);
         sender.send(message);
     }
 }
+

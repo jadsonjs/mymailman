@@ -9,9 +9,12 @@ import javax.crypto.spec.SecretKeySpec;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-/** Encrypts queued payloads so RabbitMQ disk storage does not contain readable message bodies. */
+/**
+ * Encrypts queued payloads so RabbitMQ disk storage does not contain readable message bodies.
+ */
 @Component
 public class SecretCrypto {
+
     private final byte[] key;
     private final SecureRandom random = new SecureRandom();
 

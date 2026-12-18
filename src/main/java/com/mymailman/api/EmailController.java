@@ -1,6 +1,9 @@
 package com.mymailman.api;
 
 import com.mymailman.config.MailmanProperties;
+import com.mymailman.model.EmailResponse;
+import com.mymailman.model.EmailRequest;
+import com.mymailman.model.QueuedData;
 import com.mymailman.security.SecretCrypto;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
@@ -29,23 +32,32 @@ public class EmailController {
         this.mapper = mapper;
     }
 
+    /**
+     * THE PRODUCER
+     * Put e-mail in the queue. encrypt the content
+     * @param request
+     * @return
+     */
     @PostMapping("/emails")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public EmailQueuedResponse enqueue(@Valid @RequestBody EmailRequest request) {
-        if (request.html().length() > properties.maxBodyLength()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email body is too large");
-        if (properties.accountsJson() == null || properties.accountsJson().isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No sender account is configured");
+    public EmailResponse enqueue(@Valid @RequestBody EmailRequest request) {
+        if (request.html().length() > properties.maxBodyLength())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email body is too large");
+        if (properties.accountsJson() == null || properties.accountsJson().isBlank())
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No sender account is configured");
+
         // Encrypt the complete JSON message before publishing; only routing metadata stays readable in RabbitMQ.
         String payload;
         try { payload = crypto.encrypt(mapper.writeValueAsString(request)); }
         catch (tools.jackson.core.JacksonException e) { throw new IllegalStateException("Could not encode email", e); }
         String id = UUID.randomUUID().toString();
-        rabbit.convertAndSend(properties.queue(), new QueuedEmail(id, payload), (MessagePostProcessor) message -> {
+
+        rabbit.convertAndSend(properties.queue(), new QueuedData(id, payload), message -> {
             message.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
             message.getMessageProperties().setMessageId(id);
             return message;
         });
-        return new EmailQueuedResponse("queued", id);
+        return new EmailResponse("queued", id);
     }
 
-    public record QueuedEmail(String id, String encryptedPayload) { }
 }

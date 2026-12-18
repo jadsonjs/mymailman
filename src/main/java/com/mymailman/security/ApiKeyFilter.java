@@ -24,12 +24,16 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) { return request.getServletPath().startsWith("/api/v1/proofs/") || request.getServletPath().equals("/actuator/health"); }
-
-    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         byte[] actual = request.getHeader("X-API-Key") == null ? new byte[0] : request.getHeader("X-API-Key").getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, actual)) { response.sendError(401, "Invalid API key"); return; }
         chain.doFilter(request, response);
+    }
+
+    /** validate page should be access */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return path.equals("/validate") || path.startsWith("/validate/") || path.equals("/actuator/health");
     }
 }

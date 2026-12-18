@@ -1,8 +1,8 @@
 package com.mymailman.mail;
 
+import com.mymailman.model.QueuedData;
 import tools.jackson.databind.ObjectMapper;
-import com.mymailman.api.EmailController.QueuedEmail;
-import com.mymailman.api.EmailRequest;
+import com.mymailman.model.EmailRequest;
 import com.mymailman.config.MailmanProperties;
 import com.mymailman.security.DeliveryProof;
 import com.mymailman.security.SecretCrypto;
@@ -23,36 +23,48 @@ public class EmailConsumer {
 
     private final SecretCrypto crypto;
     private final ObjectMapper mapper;
-    private final AccountRegistry accounts;
     private final GmailOAuthSender sender;
     private final TemplateEngine templates;
     private final DeliveryProof proofs;
     private final MailmanProperties properties;
     private volatile long lastSendAt;
 
-    public EmailConsumer(SecretCrypto crypto, ObjectMapper mapper, AccountRegistry accounts, GmailOAuthSender sender,
-                        TemplateEngine templates, DeliveryProof proofs, MailmanProperties properties) {
-        this.crypto = crypto; this.mapper = mapper; this.accounts = accounts; this.sender = sender;
-        this.templates = templates; this.proofs = proofs; this.properties = properties;
+    public EmailConsumer(SecretCrypto crypto, ObjectMapper mapper, GmailOAuthSender sender, TemplateEngine templates, DeliveryProof proofs, MailmanProperties properties) {
+        this.crypto = crypto;
+        this.mapper = mapper;
+        this.sender = sender;
+        this.templates = templates;
+        this.proofs = proofs;
+        this.properties = properties;
     }
 
+    /**
+     * THE CONSUMER
+     * Read from the queue, decrypt email data and send via gramil oauth
+     * @param queued
+     * @throws Exception
+     */
     @RabbitListener(queues = "${mailman.queue}")
-    public void consume(QueuedEmail queued) throws Exception {
+    public void consume(QueuedData queued) throws Exception {
         try {
+            // wait 30s
             waitForSendWindow();
+
             EmailRequest request = mapper.readValue(crypto.decrypt(queued.encryptedPayload()), EmailRequest.class);
-            var account = accounts.get(request.accountId());
-            String proof = proofs.create();
+            String token = proofs.create();
             Context context = new Context(Locale.ENGLISH);
-            context.setVariable("subject", request.subject()); context.setVariable("body", request.html());
-            context.setVariable("senderName", account.displayName() == null ? "Mymailman" : account.displayName());
-            context.setVariable("proof", proof);
-            context.setVariable("proofUrl", properties.publicBaseUrl() + "/api/v1/proofs/" + proof);
-            String html = templates.process("email", context);
-            sender.send(account, request.to(), request.subject(), html);
+            context.setVariable("subject", request.subject());
+            context.setVariable("body", request.html());
+            context.setVariable("senderName", request.sender());
+            context.setVariable("proof", token);
+            context.setVariable("proofUrl", properties.publicBaseUrl() + "/validate?code=" + token);
+
+            // generate the email content
+            String html = templates.process("email", context); // email.html
+            sender.send(request.to(), request.subject(), html);
             lastSendAt = System.currentTimeMillis();
             // Never log recipients, subjects, message bodies, tokens or OAuth credentials.
-            log.info("Email sent successfully. id={}, account={}, time={}", queued.id(), account.id(), Instant.now());
+            log.info("Email sent successfully. id={}, time={}", queued.id(), Instant.now());
         } catch (Exception e) {
             // Avoid logging exception details because SMTP and OAuth errors may contain private data.
             log.error("Email delivery failed. id={}, errorType={}", queued.id(), e.getClass().getSimpleName());

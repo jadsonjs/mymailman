@@ -1,36 +1,97 @@
+# ==============================================================================
+# SPRING BASIC CONFIGURATIONS
+# Core application name, Java virtual threads, and strict JSON deserialization.
+# ==============================================================================
 spring:
   application:
-    name: mymailman
+    name: MyMailMan
   threads:
     virtual:
       enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+  # ============================================================================
+  # SPRING RABBITMQ CONFIGURATION
+  # Prerequisite: Start a RabbitMQ broker on RABBITMQ_PORT (default: 5672),
+  # create the virtual host RABBITMQ_VHOST (default: /mail), and grant full
+  # permissions to RABBITMQ_USERNAME (default: guest).
+  # Consumer runs sequentially (concurrency=1, prefetch=1) and routes failed
+  # messages to the dead-letter queue instead of requeuing.
+  # ============================================================================
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:/mail}
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     listener:
       simple:
-        concurrency: 1
-        max-concurrency: 1
+        # Number of consumers in parallel (default 1, in production you can use more)
+        concurrency: ${RABBITMQ_CONCURRENCY:1}
+        max-concurrency: ${RABBITMQ_MAX_CONCURRENCY:1}
         prefetch: 1
         default-requeue-rejected: false
-  jackson:
-    deserialization:
-      fail-on-unknown-properties: true
+
+# ==============================================================================
+# EMBEDDED WEB SERVER CONFIGURATION
+# Runs on port 8081 under the /mymailman base context path.
+# ==============================================================================
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:8081}
   servlet:
     context-path: /mymailman
+
+# ==============================================================================
+# MAIN APPLICATION CONFIGURATION (MYMAILMAN)
+#
+# Required Secrets & Accounts (set via environment variables, never commit):
+#   - MAIL_API_KEY:
+#       Shared secret sent in the 'X-API-Key' HTTP header by client apps to
+#       authenticate POST /api/v1/emails requests.
+#       Generate: openssl rand -hex 32
+#
+#   - MAIL_PAYLOAD_ENCRYPTION_KEY:
+#       Base64-encoded 32-byte (256-bit) AES-GCM key used to encrypt email
+#       payloads before publishing to RabbitMQ so message contents stay private
+#       at rest in the broker.
+#       Generate: openssl rand -base64 32
+#
+#   - MAIL_SIGNING_KEY:
+#       Cryptographic secret used to sign the authenticity proof token added to
+#       every email footer, allowing recipients to verify via /validate that
+#       this service genuinely issued the email.
+#       Generate: openssl rand -hex 32
+#
+#   - MAIL_ACCOUNTS_JSON:
+#       JSON array defining the allowlist of Gmail OAuth 2.0 sender accounts.
+#       Clients select an account by 'id' and cannot spoof arbitrary senders.
+#       Format: [{"id":"personal","email":"you@gmail.com","displayName":"Name",
+#                 "clientId":"...","clientSecret":"...","refreshToken":"..."}]
+#
+# Operational Settings (have safe defaults):
+#   - MAIL_QUEUE: Primary durable RabbitMQ queue (dead-letter is <queue>.dead).
+#   - MAIL_SEND_INTERVAL: Wait time between sends to respect Gmail rate limits.
+#   - MAIL_MAX_BODY_LENGTH: Max allowed characters in incoming HTML bodies.
+#   - MAIL_PUBLIC_BASE_URL: Publicly reachable base URL of this service, used
+#       to build the proof verification links embedded in email footers.
+# ==============================================================================
 mailman:
-  queue: ${MAIL_QUEUE:mailman.outgoing}
+  queue: ${MAIL_QUEUE:mymailman.outgoing}
   api-key: ${MAIL_API_KEY:}
   payload-encryption-key: ${MAIL_PAYLOAD_ENCRYPTION_KEY:}
   signing-key: ${MAIL_SIGNING_KEY:}
   send-interval: ${MAIL_SEND_INTERVAL:30s}
   max-body-length: ${MAIL_MAX_BODY_LENGTH:50000}
   accounts-json: ${MAIL_ACCOUNTS_JSON:[]}
-  public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost:8080/mymailman}
+  public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost:8081/mymailman}
+
+# ==============================================================================
+# LOGGING CONFIGURATION
+# ==============================================================================
 logging:
   level:
     com.mymailman: INFO
+
+
