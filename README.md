@@ -90,6 +90,12 @@ The service responds with HTTP `202 Accepted` and a `messageId` after placing th
 
 The email footer contains an authenticity token and verification URL, for example `GET https://mail.example.com/mymailman/api/v1/proofs/{token}`. A successful result has `valid: true`. Anyone can also open `https://mail.example.com/mymailman/validate`, enter the code and see `SUCCESS: email is valid` or `FAIL: email not valid`. Checks are limited to 20 requests per minute per client IP and 300 per minute overall, shared between the page and JSON proof API.
 
+### Email template
+![Rendered email example](./mail.png)
+
+### Verification page
+![Email verification page](./verification.png)
+
 ## Docker
 
 Build the image from this directory:
