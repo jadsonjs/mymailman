@@ -3,6 +3,7 @@
 # .env or .env.production, for example, will be ignored, but o .env.example will be version
 .env
 .env.*
+*.env
 !.env.example
 
 
