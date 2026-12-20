@@ -1,0 +1,107 @@
+# Start smymailman with  a rabbitmq with a unique command
+# This automatically creates the following upon the first startup:
+#  • The admin / admim user (with the administrator tag and full access to / and /mail).
+#  • The /mail vhost.
+#  • The mymailman / mymailman user with full permissions (.*) exclusively on the /mail vhost.
+#
+# docker compose up -d --build
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.2-management
+    container_name: mymailman-rabbitmq
+    hostname: mymailman-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -rabbitmq_management load_definitions "/etc/rabbitmq/definitions.json"
+    configs:
+      - source: rabbitmq_definitions
+        target: /etc/rabbitmq/definitions.json
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - mymailman-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  mymailman:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mymailman:latest
+    container_name: mymailman-app
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    env_file:
+      - mymailman.env
+    environment:
+      SERVER_PORT: 8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_VHOST: /mail
+      RABBITMQ_USERNAME: mymailman
+      RABBITMQ_PASSWORD: mymailman
+    networks:
+      - mymailman-net
+
+configs:
+  rabbitmq_definitions:
+    content: |
+      {
+        "users": [
+          {
+            "name": "admin",
+            "password": "admin",
+            "tags": ["administrator"]
+          },
+          {
+            "name": "mymailman",
+            "password": "mymailman",
+            "tags": []
+          }
+        ],
+        "vhosts": [
+          { "name": "/" },
+          { "name": "/mail" }
+        ],
+        "permissions": [
+          {
+            "user": "admin",
+            "vhost": "/",
+            "configure": ".*",
+            "write": ".*",
+            "read": ".*"
+          },
+          {
+            "user": "admin",
+            "vhost": "/mail",
+            "configure": ".*",
+            "write": ".*",
+            "read": ".*"
+          },
+          {
+            "user": "mymailman",
+            "vhost": "/mail",
+            "configure": ".*",
+            "write": ".*",
+            "read": ".*"
+          }
+        ]
+      }
+
+volumes:
+  rabbitmq_data:
+
+networks:
+  mymailman-net:
+    driver: bridge
