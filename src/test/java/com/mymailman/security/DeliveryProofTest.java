@@ -10,7 +10,7 @@ class DeliveryProofTest {
 
     private DeliveryProof proof() {
         return new DeliveryProof(new MailmanProperties("q", "a".repeat(40), "", "s".repeat(40),
-                Duration.ZERO, 50000, "[]", "http://localhost"));
+                Duration.ZERO, 50000, "[]", "http://localhost", "oauth", 10485760));
     }
 
     @Test

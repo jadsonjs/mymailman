@@ -4,12 +4,12 @@ import com.mymailman.config.MailmanProperties;
 import com.mymailman.model.EmailResponse;
 import com.mymailman.model.EmailRequest;
 import com.mymailman.model.QueuedData;
+import com.mymailman.mail.AccountRegistry;
 import com.mymailman.security.SecretCrypto;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.core.MessageDeliveryMode;
-import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,12 +24,14 @@ public class EmailController {
     private final SecretCrypto crypto;
     private final MailmanProperties properties;
     private final ObjectMapper mapper;
+    private final AccountRegistry accounts;
 
-    public EmailController(RabbitTemplate rabbit, SecretCrypto crypto, MailmanProperties properties, ObjectMapper mapper) {
+    public EmailController(RabbitTemplate rabbit, SecretCrypto crypto, MailmanProperties properties, ObjectMapper mapper, AccountRegistry accounts) {
         this.rabbit = rabbit;
         this.crypto = crypto;
         this.properties = properties;
         this.mapper = mapper;
+        this.accounts = accounts;
     }
 
     /**
@@ -41,10 +43,34 @@ public class EmailController {
     @PostMapping("/emails")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public EmailResponse enqueue(@Valid @RequestBody EmailRequest request) {
-        if (request.html().length() > properties.maxBodyLength())
+        boolean hasTo = request.to() != null && !request.to().isBlank();
+        if (!hasTo && request.cc().isEmpty() && request.bcc().isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one recipient in to, cc or bcc is required");
+        if (request.body().length() > properties.maxBodyLength())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email body is too large");
+        long attachmentBytes = 0;
+        try {
+            for (var attachment : request.attachments()) {
+                String type = attachment.contentType().toLowerCase(java.util.Locale.ROOT);
+                if (!type.equals("application/pdf") && !type.startsWith("image/"))
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF and image attachments are supported");
+                long encodedLimit = ((properties.maxAttachmentBytes() + 2) / 3) * 4;
+                if (attachment.content().length() > encodedLimit)
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total attachment size is too large");
+                attachmentBytes += java.util.Base64.getDecoder().decode(attachment.content()).length;
+                if (attachmentBytes > properties.maxAttachmentBytes())
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total attachment size is too large");
+            }
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Attachment content must be valid Base64");
+        }
         if (properties.accountsJson() == null || properties.accountsJson().isBlank())
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No sender account is configured");
+        if (!accounts.hasAccounts(request.accountId())) {
+            if (request.accountId() == null)
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No generic sender account is configured");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown accountId");
+        }
 
         // Encrypt the complete JSON message before publishing; only routing metadata stays readable in RabbitMQ.
         String payload;

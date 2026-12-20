@@ -10,7 +10,7 @@ class SecretCryptoTest {
 
     private SecretCrypto crypto() {
         String key = Base64.getEncoder().encodeToString(new byte[32]);
-        return new SecretCrypto(new MailmanProperties("q", "a".repeat(40), key, "s".repeat(40), Duration.ZERO, 50000, "[]", "http://localhost"));
+        return new SecretCrypto(new MailmanProperties("q", "a".repeat(40), key, "s".repeat(40), Duration.ZERO, 50000, "[]", "http://localhost", "oauth", 10485760));
     }
 
     @Test

@@ -23,13 +23,13 @@ public class EmailConsumer {
 
     private final SecretCrypto crypto;
     private final ObjectMapper mapper;
-    private final GmailOAuthSender sender;
+    private final EmailSender sender;
     private final TemplateEngine templates;
     private final DeliveryProof proofs;
     private final MailmanProperties properties;
     private volatile long lastSendAt;
 
-    public EmailConsumer(SecretCrypto crypto, ObjectMapper mapper, GmailOAuthSender sender, TemplateEngine templates, DeliveryProof proofs, MailmanProperties properties) {
+    public EmailConsumer(SecretCrypto crypto, ObjectMapper mapper, EmailSender sender, TemplateEngine templates, DeliveryProof proofs, MailmanProperties properties) {
         this.crypto = crypto;
         this.mapper = mapper;
         this.sender = sender;
@@ -40,7 +40,7 @@ public class EmailConsumer {
 
     /**
      * THE CONSUMER
-     * Read from the queue, decrypt email data and send via gramil oauth
+     * Read from the queue, decrypt email data and send through the configured transport.
      * @param queued
      * @throws Exception
      */
@@ -54,14 +54,14 @@ public class EmailConsumer {
             String token = proofs.create();
             Context context = new Context(Locale.ENGLISH);
             context.setVariable("subject", request.subject());
-            context.setVariable("body", request.html());
+            context.setVariable("body", request.body());
             context.setVariable("senderName", request.sender());
             context.setVariable("proof", token);
             context.setVariable("proofUrl", properties.publicBaseUrl() + "/validate?code=" + token);
 
             // generate the email content
-            String html = templates.process("email", context); // email.html
-            sender.send(request.to(), request.subject(), html);
+            String html = templates.process("email", context); // email.body
+            sender.send(request, html);
             lastSendAt = System.currentTimeMillis();
             // Never log recipients, subjects, message bodies, tokens or OAuth credentials.
             log.info("Email sent successfully. id={}, time={}", queued.id(), Instant.now());

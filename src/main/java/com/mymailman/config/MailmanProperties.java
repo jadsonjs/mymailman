@@ -26,9 +26,12 @@ public record MailmanProperties(String queue,
                                 Duration sendInterval,
                                 int maxBodyLength,
                                 String accountsJson,
-                                String publicBaseUrl
+                                String publicBaseUrl,
+                                String senderMode,
+                                long maxAttachmentBytes
 ) {
-    /** Each account keeps its OAuth client credentials and refresh token outside source control. */
+    /** Account credentials are injected through configuration, never source control. */
     public record Account(String id, String email, String displayName, String clientId,
-                          String clientSecret, String refreshToken) { }
+                          String clientSecret, String refreshToken, String smtpPassword,
+                          String smtpHost, Integer smtpPort, String smtpUsername) { }
 }
