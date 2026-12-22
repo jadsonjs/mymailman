@@ -32,6 +32,12 @@
 hs_err_pid*
 replay_pid*
 
+# intellij
+.idea/
+
 # Gradle
 .gradle/
 build/
+!gradle/
+!gradle/wrapper/
+!gradle/wrapper/gradle-wrapper.jar
