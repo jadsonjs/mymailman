@@ -52,8 +52,8 @@ public class EmailController {
         try {
             for (var attachment : request.attachments()) {
                 String type = attachment.contentType().toLowerCase(java.util.Locale.ROOT);
-                if (!type.equals("application/pdf") && !type.startsWith("image/"))
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF and image attachments are supported");
+                if (!type.equals("application/pdf") && !type.equals("application/json") && !type.startsWith("image/"))
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF, JSON and image attachments are supported");
                 long encodedLimit = ((properties.maxAttachmentBytes() + 2) / 3) * 4;
                 if (attachment.content().length() > encodedLimit)
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total attachment size is too large");
