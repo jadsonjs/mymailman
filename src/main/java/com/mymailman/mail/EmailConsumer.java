@@ -47,7 +47,7 @@ public class EmailConsumer {
     @RabbitListener(queues = "${mailman.queue}")
     public void consume(QueuedData queued) throws Exception {
         try {
-            // wait 30s
+            // wait 10s
             waitForSendWindow();
 
             EmailRequest request = mapper.readValue(crypto.decrypt(queued.encryptedPayload()), EmailRequest.class);

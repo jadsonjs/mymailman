@@ -8,6 +8,8 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
+
+import java.util.Base64;
 import java.util.Properties;
 
 /** Standard SMTP username/password transport, for providers that support it. */
@@ -36,7 +38,7 @@ public class SmtpEmailSender implements EmailSender {
         props.put("mail.smtp.timeout", "20000");
         props.put("mail.smtp.writetimeout", "20000");
         MimeMessage message = mail.createMimeMessage();
-        var helper = new MimeMessageHelper(message, true, "UTF-8");
+        var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
         helper.setFrom(account.email(), account.displayName() == null ? account.email() : account.displayName());
         if (request.to() != null && !request.to().isBlank())
             helper.setTo(request.to());
@@ -46,8 +48,19 @@ public class SmtpEmailSender implements EmailSender {
             helper.setBcc(request.bcc().toArray(String[]::new));
         helper.setSubject(request.subject());
         helper.setText(html, true);
-        for (var attachment : request.attachments())
-            helper.addAttachment(attachment.filename(), new ByteArrayResource(java.util.Base64.getDecoder().decode(attachment.content())), attachment.contentType());
+
+        // A CID (Content-ID) is a unique identifier given to a file embedded in a MIME e-mail,
+        // so that the HTML body can reference it with "cid:<contentId>", e.g. <img src="cid:receipt-qr">.
+        // - contentId != null: the file is added inline and displayed inside the body where it is referenced.
+        // - contentId == null: the file is added as a regular attachment, listed for the user to open or download.
+        for (var attachment : request.attachments()) {
+            var content = new ByteArrayResource(Base64.getDecoder().decode(attachment.content()));
+            if (attachment.contentId() != null) {
+                helper.addInline(attachment.contentId(), content, attachment.contentType()); // aparece no corpo
+            } else {
+                helper.addAttachment(attachment.filename(), content, attachment.contentType());  // anexo comum
+            }
+        }
 
         mail.send(message);
     }
