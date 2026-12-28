@@ -4,10 +4,12 @@ import com.google.auth.oauth2.UserCredentials;
 import com.mymailman.config.MailmanProperties;
 import com.mymailman.model.EmailRequest;
 import jakarta.mail.internet.MimeMessage;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
+import java.util.Base64;
 import java.util.Properties;
 
 /** Uses Google's OAuth refresh token to obtain short-lived SMTP XOAUTH2 credentials. */
@@ -60,9 +62,20 @@ public class GmailOAuthSender implements EmailSender {
             helper.setBcc(request.bcc().toArray(String[]::new));
         helper.setSubject(request.subject());
         helper.setText(html, true);
+
+        // A CID (Content-ID) is a unique identifier given to a file embedded in a MIME e-mail,
+        // so that the HTML body can reference it with "cid:<contentId>", e.g. <img src="cid:receipt-qr">.
+        // - contentId != null: the file is added inline and displayed inside the body where it is referenced.
+        // - contentId == null: the file is added as a regular attachment, listed for the user to open or download.
         for (var attachment : request.attachments()) {
-            helper.addAttachment(attachment.filename(), new org.springframework.core.io.ByteArrayResource(java.util.Base64.getDecoder().decode(attachment.content())), attachment.contentType());
+            var content = new ByteArrayResource(Base64.getDecoder().decode(attachment.content()));
+            if (attachment.contentId() != null) {
+                helper.addInline(attachment.contentId(), content, attachment.contentType()); // aparece no corpo
+            } else {
+                helper.addAttachment(attachment.filename(), content, attachment.contentType());  // anexo comum
+            }
         }
+
         sender.send(message);
     }
 }
