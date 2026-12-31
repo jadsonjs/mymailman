@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -44,16 +45,19 @@ public class EmailController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public EmailResponse enqueue(@Valid @RequestBody EmailRequest request) {
         boolean hasTo = request.to() != null && !request.to().isBlank();
+
         if (!hasTo && request.cc().isEmpty() && request.bcc().isEmpty())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one recipient in to, cc or bcc is required");
         if (request.body().length() > properties.maxBodyLength())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email body is too large");
+
         long attachmentBytes = 0;
         try {
             for (var attachment : request.attachments()) {
-                String type = attachment.contentType().toLowerCase(java.util.Locale.ROOT);
-                if (!type.equals("application/pdf") && !type.equals("application/json") && !type.startsWith("image/"))
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PDF, JSON and image attachments are supported");
+                String type = attachment.contentType().split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+                if (!ALLOWED_ATTACHMENT_TYPES.contains(type) && !type.startsWith("image/"))
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported attachment type: " + type);
+
                 long encodedLimit = ((properties.maxAttachmentBytes() + 2) / 3) * 4;
                 if (attachment.content().length() > encodedLimit)
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total attachment size is too large");
@@ -85,5 +89,43 @@ public class EmailController {
         });
         return new EmailResponse("queued", id);
     }
+
+
+
+    private static final Set<String> ALLOWED_ATTACHMENT_TYPES = Set.of(
+            // documentos e texto
+            "application/pdf",
+            "application/rtf",
+            "text/plain",
+            "text/html",
+            "text/calendar",            // .ics
+            // dados
+            "application/json",
+            "application/xml",
+            "text/xml",
+            "text/csv",
+            "application/csv",          // variação usada por alguns clientes
+            // Microsoft Office
+            "application/msword",       // .doc
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",   // .docx
+            "application/vnd.ms-excel", // .xls (e às vezes .csv no Windows)
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",         // .xlsx
+            "application/vnd.ms-powerpoint",                                             // .ppt
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
+            // LibreOffice / OpenDocument
+            "application/vnd.oasis.opendocument.text",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.presentation",
+            // compactados
+            "application/zip",
+            "application/x-zip-compressed",
+            "application/gzip",
+            "application/x-7z-compressed",
+            // áudio e vídeo
+            "audio/mpeg",
+            "audio/wav",
+            "audio/ogg",
+            "video/mp4"
+    );
 
 }
